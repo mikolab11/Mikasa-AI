@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#090b18">
+<title>MIKASA AI</title>
+<style>
+:root{--bg:#090b18;--panel:#15192b;--panel2:#20243a;--lav:#c8b7f4;--text:#f6f3ff;--muted:#a9a5bd}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#292143 0,#090b18 55%);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+.app{max-width:620px;margin:auto;min-height:100vh;display:flex;flex-direction:column;padding:14px}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 4px 14px}
+.brand{font-weight:850;letter-spacing:2px;font-size:17px}.sub{font-size:10px;color:var(--muted);letter-spacing:1.5px;margin-top:3px}
+select,button,input{font:inherit}select{background:var(--panel2);color:white;border:1px solid #49425f;border-radius:12px;padding:8px}
+.hero{position:relative;border:1px solid #39324f;border-radius:22px;overflow:hidden;background:#17172a;box-shadow:0 18px 50px #0008}
+.avatar{display:block;width:100%;height:min(47vh,330px);object-fit:cover;object-position:center 34%;animation:breathe 4s ease-in-out infinite;filter:saturate(.88)}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.018)}}
+.glow{position:absolute;inset:auto 0 0;height:35%;background:linear-gradient(transparent,#090b18dd)}
+.status{position:absolute;bottom:14px;left:15px;right:15px;text-align:center;color:#e3d8ff;font-size:11px;letter-spacing:2px;text-shadow:0 2px 8px #000}
+.online{display:inline-block;width:7px;height:7px;background:#76e5ae;border-radius:50%;margin-left:7px;box-shadow:0 0 10px #76e5ae}
+.card{background:#121628cc;border:1px solid #302c46;border-radius:18px;padding:12px;margin-top:12px}
+.chat{height:clamp(170px,26vh,250px);overflow:auto;display:flex;flex-direction:column;gap:9px}
+.msg{max-width:88%;padding:11px 13px;border-radius:16px;line-height:1.6;font-size:14px;white-space:pre-wrap}
+.bot{align-self:flex-start;background:#22243a;border:1px solid #37344e;border-bottom-right-radius:5px}
+.user{align-self:flex-end;background:#493d68;border-bottom-left-radius:5px}
+.controls{display:flex;gap:8px;margin-top:11px}
+input{min-width:0;flex:1;background:#0d1120;border:1px solid #403a59;border-radius:14px;padding:12px;color:white;outline:none}
+input:focus{border-color:var(--lav)}button{border:0;border-radius:14px;background:#b9a7e9;color:#171126;font-weight:800;padding:0 15px;cursor:pointer}
+.mic{width:48px;background:#29243c;color:white;border:1px solid #4b4265;font-size:19px}
+.mic.active{background:#6b405d;box-shadow:0 0 0 4px #b66a8a33}
+.note{font-size:10px;color:var(--muted);line-height:1.6;text-align:center;margin:10px 4px 4px}
+footer{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:10px;color:var(--muted);font-size:10px}
+.smallbtn{padding:7px 10px;background:#20243a;color:#ddd5f7;border:1px solid #3c3653;font-size:11px}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+ <div><div class="brand">MIKASA ACKERMAN</div><div class="sub">AI COMPANION · WEB PROTOTYPE</div></div>
+ <select id="lang" aria-label="Language"><option value="fa">فارسی</option><option value="en">English</option><option value="auto">Auto</option></select>
+</header>
+<section class="hero">
+ <img class="avatar" src="mikasa_reference.jpg" alt="Mikasa avatar">
+ <div class="glow"></div><div class="status" id="status"><span class="online"></span>MIKASA IS HERE</div>
+</section>
+<section class="card">
+ <div class="chat" id="chat" aria-live="polite">
+  <div class="msg bot">سلام. من میکاسا هستم. می‌تونی با من فارسی یا انگلیسی صحبت کنی.</div>
+ </div>
+ <div class="controls">
+  <button class="mic" id="mic" title="Voice input">🎙</button>
+  <input id="message" placeholder="به میکاسا پیام بده..." autocomplete="off">
+  <button id="send">➤</button>
+ </div>
+</section>
+<footer><span id="hint">نمونه اولیه · پاسخ هوشمند هنوز متصل نشده</span><button class="smallbtn" id="voiceToggle">🔊 صدا روشن</button></footer>
+<p class="note">این نسخه برای آزمایش رابط و ورودی/خروجی صداست. برای پاسخ‌های واقعاً هوشمند باید سرور امن هوش مصنوعی متصل شود؛ کلید API را داخل این صفحه وارد نکن.</p>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const chat=$('chat'), input=$('message'), lang=$('lang'), status=$('status');
+let voiceOn=true, recognition=null, busy=false;
+function add(text,who){const el=document.createElement('div');el.className='msg '+who;el.textContent=text;chat.appendChild(el);chat.scrollTop=chat.scrollHeight}
+function isEnglish(s){return /^[\x00-\x7F\s.,!?'"()-]+$/.test(s)}
+function say(text,english){if(!voiceOn||!('speechSynthesis'in window))return; speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=english?'en-US':'fa-IR';u.rate=.94;u.pitch=.95;u.onstart=()=>{status.textContent=english?'MIKASA IS SPEAKING…':'میکاسا در حال صحبت است…'};u.onend=()=>{status.innerHTML='<span class="online"></span>MIKASA IS HERE'};speechSynthesis.speak(u)}
+function responseFor(text,english){return english?
+"I heard you. My AI brain has not been connected yet. Once the secure AI server is set up, I’ll be able to have real conversations with you.":
+"حرفت رو شنیدم. مغز هوش مصنوعی من هنوز به سرور وصل نشده. وقتی اتصال امن رو راه‌اندازی کنیم، می‌تونیم واقعاً با هم گفت‌وگو کنیم."}
+function send(){const text=input.value.trim();if(!text)return;add(text,'user');input.value='';const mode=lang.value;const english=mode==='en'||(mode==='auto'&&isEnglish(text));const reply=responseFor(text,english);setTimeout(()=>{add(reply,'bot');say(reply,english)},350)}
+$('send').onclick=send;input.addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+$('voiceToggle').onclick=()=>{voiceOn=!voiceOn;$('voiceToggle').textContent=voiceOn?'🔊 صدا روشن':'🔇 صدا خاموش';if(!voiceOn&&'speechSynthesis'in window)speechSynthesis.cancel()};
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SpeechRecognition){recognition=new SpeechRecognition();recognition.interimResults=false;recognition.continuous=false;recognition.onstart=()=>{$('mic').classList.add('active');status.textContent='LISTENING…'};recognition.onend=()=>{$('mic').classList.remove('active');status.innerHTML='<span class="online"></span>MIKASA IS HERE'};recognition.onerror=()=>{add('تشخیص صدا در این مرورگر در دسترس نبود. می‌تونی پیام رو تایپ کنی.','bot')};recognition.onresult=e=>{input.value=e.results[0][0].transcript;send()}}
+$('mic').onclick=()=>{if(!recognition){add('مرورگر فعلی از تشخیص گفتار پشتیبانی نمی‌کند. Chrome را به‌روز کن یا پیام را تایپ کن.','bot');return}try{recognition.lang=lang.value==='en'?'en-US':'fa-IR';recognition.start()}catch(e){}};
+</script>
+</body></html>
